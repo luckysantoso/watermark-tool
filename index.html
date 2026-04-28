@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Watermark Tool — Image & PDF</title>
+    <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+    <script>
+      if (window["pdfjsLib"]) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+          "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+      }
+    </script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        margin: 0;
+        background: #f3f4f6;
+        color: #111827;
+      }
+      header {
+        background: #1f2937;
+        color: white;
+        padding: 16px 24px;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 20px;
+      }
+      main {
+        max-width: 1080px;
+        margin: 24px auto;
+        padding: 0 16px;
+        display: grid;
+        grid-template-columns: 360px 1fr;
+        gap: 16px;
+      }
+      .card {
+        background: white;
+        border-radius: 10px;
+        padding: 18px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      }
+      h2 {
+        margin: 0 0 12px;
+        font-size: 16px;
+      }
+      label {
+        display: block;
+        font-size: 13px;
+        margin: 10px 0 4px;
+        color: #374151;
+      }
+      input[type="file"] {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        background: #fff;
+      }
+      input[type="range"] {
+        width: 100%;
+      }
+      button {
+        background: #2563eb;
+        color: white;
+        border: 0;
+        padding: 10px 16px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      button:disabled {
+        background: #9ca3af;
+        cursor: not-allowed;
+      }
+      button.full {
+        width: 100%;
+        margin-top: 10px;
+      }
+      .checker {
+        background: repeating-conic-gradient(#e5e7eb 0% 25%, #fff 0% 50%) 50% /
+          16px 16px;
+        padding: 8px;
+        border-radius: 6px;
+        min-height: 120px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .wm-preview img {
+        max-width: 100%;
+        max-height: 140px;
+      }
+      .preview-area {
+        min-height: 420px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+      }
+      .preview-area canvas {
+        max-width: 100%;
+        max-height: 70vh;
+        border: 1px solid #d1d5db;
+        background: #fff;
+      }
+      .pager {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-top: 10px;
+        font-size: 13px;
+      }
+      .muted {
+        color: #6b7280;
+        font-size: 12px;
+      }
+      .status {
+        margin-top: 10px;
+        font-size: 13px;
+        min-height: 18px;
+      }
+      .err {
+        color: #b91c1c;
+      }
+      .ok {
+        color: #047857;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .tabs {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 10px;
+      }
+      .tab {
+        flex: 1;
+        padding: 8px;
+        background: #f3f4f6;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 13px;
+        text-align: center;
+      }
+      .tab.active {
+        background: #2563eb;
+        color: white;
+        border-color: #2563eb;
+      }
+      .panel {
+        display: none;
+      }
+      .panel.active {
+        display: block;
+      }
+      input[type="text"],
+      select {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        background: #fff;
+        font-size: 14px;
+      }
+      input[type="color"] {
+        width: 100%;
+        height: 36px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        background: #fff;
+        cursor: pointer;
+      }
+      @media (max-width: 820px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header><h1>Watermark Tool — For My Future Wife (Diva)</h1></header>
+    <main>
+      <aside>
+        <section class="card">
+          <h2>1. Watermark</h2>
+          <div class="tabs" id="wmTabs">
+            <div class="tab active" data-tab="image">Upload PNG</div>
+            <div class="tab" data-tab="text">Type Text</div>
+          </div>
+
+          <div class="panel active" id="panelImage">
+            <input type="file" id="wmFile" accept="image/png,image/*" />
+          </div>
+
+          <div class="panel" id="panelText">
+            <label>Text</label>
+            <input
+              type="text"
+              id="wmText"
+              placeholder="CONFIDENTIAL"
+              value="CONFIDENTIAL"
+            />
+
+            <label>Font</label>
+            <select id="wmFont">
+              <option value="Arial, sans-serif">Arial</option>
+              <option value="'Helvetica Neue', Helvetica, sans-serif">
+                Helvetica
+              </option>
+              <option value="'Times New Roman', serif">Times New Roman</option>
+              <option value="Georgia, serif">Georgia</option>
+              <option value="'Courier New', monospace">Courier New</option>
+              <option value="Verdana, sans-serif">Verdana</option>
+              <option value="Impact, sans-serif">Impact</option>
+              <option value="'Comic Sans MS', cursive">Comic Sans</option>
+            </select>
+
+            <div class="row" style="margin-top: 10px">
+              <div style="flex: 1">
+                <label style="margin-top: 0">Color</label>
+                <input type="color" id="wmColor" value="#888888" />
+              </div>
+              <div style="flex: 1">
+                <label style="margin-top: 0">Style</label>
+                <select id="wmStyle">
+                  <option value="normal">Normal</option>
+                  <option value="bold" selected>Bold</option>
+                  <option value="italic">Italic</option>
+                  <option value="bold italic">Bold Italic</option>
+                </select>
+              </div>
+            </div>
+
+            <button id="wmGenBtn" class="full">Generate text watermark</button>
+          </div>
+
+          <div
+            class="checker wm-preview"
+            id="wmPreview"
+            style="margin-top: 10px"
+          >
+            <span class="muted">No watermark loaded.</span>
+          </div>
+        </section>
+
+        <section class="card" style="margin-top: 14px">
+          <h2>2. Target file</h2>
+          <input type="file" id="targetFile" accept="image/*,application/pdf" />
+        </section>
+
+        <section class="card" style="margin-top: 14px">
+          <h2>3. Settings (tiled fill)</h2>
+          <label
+            >Tile size (% of file width): <span id="scaleVal">20</span>%</label
+          >
+          <input type="range" id="scale" min="5" max="60" value="20" />
+
+          <label
+            >Spacing between tiles (% of tile):
+            <span id="spacingVal">40</span>%</label
+          >
+          <input type="range" id="spacing" min="0" max="200" value="40" />
+
+          <label>Opacity: <span id="opacityVal">25</span>%</label>
+          <input type="range" id="opacity" min="5" max="100" value="25" />
+
+          <label>Rotation: <span id="rotVal">-30</span>°</label>
+          <input type="range" id="rot" min="-90" max="90" value="-30" />
+
+          <button id="previewBtn" class="full">Generate preview</button>
+          <button id="downloadBtn" class="full" disabled>Download</button>
+          <div class="status" id="status"></div>
+        </section>
+      </aside>
+
+      <section class="card preview-area" id="previewCard">
+        <canvas id="previewCanvas" width="600" height="400"></canvas>
+        <div class="pager" id="pager" style="display: none">
+          <button id="prevPage">◀</button>
+          <span id="pageLabel">Page 1 / 1</span>
+          <button id="nextPage">▶</button>
+        </div>
+        <p class="muted" id="hint">
+          Load a watermark + a target file, then click <b>Generate preview</b>.
+        </p>
+      </section>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+
+      let watermarkImg = null;
+      let targetFile = null;
+      let lastOutputBlob = null;
+      let lastOutputName = "watermarked";
+      let pdfPreviewDoc = null; // pdf.js document of OUTPUT pdf for preview
+      let pdfPreviewPage = 1;
+      let lastImageCanvas = null; // for image previews
+
+      // --- Slider value labels ---
+      [
+        ["scale", "scaleVal"],
+        ["spacing", "spacingVal"],
+        ["opacity", "opacityVal"],
+        ["rot", "rotVal"],
+      ].forEach(([s, l]) =>
+        $(s).addEventListener(
+          "input",
+          (e) => ($(l).textContent = e.target.value),
+        ),
+      );
+
+      // --- File readers ---
+      const readDataURL = (f) =>
+        new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = () => res(r.result);
+          r.onerror = rej;
+          r.readAsDataURL(f);
+        });
+      const readArrayBuffer = (f) =>
+        new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = () => res(r.result);
+          r.onerror = rej;
+          r.readAsArrayBuffer(f);
+        });
+      const loadImage = (src) =>
+        new Promise((res, rej) => {
+          const i = new Image();
+          i.onload = () => res(i);
+          i.onerror = rej;
+          i.src = src;
+        });
+
+      // --- Inputs ---
+      // --- Tabs ---
+      document.querySelectorAll("#wmTabs .tab").forEach((t) => {
+        t.addEventListener("click", () => {
+          document
+            .querySelectorAll("#wmTabs .tab")
+            .forEach((x) => x.classList.remove("active"));
+          t.classList.add("active");
+          const which = t.dataset.tab;
+          $("panelImage").classList.toggle("active", which === "image");
+          $("panelText").classList.toggle("active", which === "text");
+        });
+      });
+
+      // --- Text watermark generator ---
+      function generateTextWatermark() {
+        const text = $("wmText").value.trim() || "WATERMARK";
+        const font = $("wmFont").value;
+        const color = $("wmColor").value;
+        const style = $("wmStyle").value;
+
+        // Render at high resolution so tiling stays crisp.
+        const fontSize = 200;
+        const measureCanvas = document.createElement("canvas");
+        const mctx = measureCanvas.getContext("2d");
+        mctx.font = `${style} ${fontSize}px ${font}`;
+        const metrics = mctx.measureText(text);
+        const ascent =
+          metrics.actualBoundingBoxAscent || fontSize * 0.8;
+        const descent =
+          metrics.actualBoundingBoxDescent || fontSize * 0.25;
+        const padding = Math.round(fontSize * 0.15);
+        const w = Math.ceil(metrics.width) + padding * 2;
+        const h = Math.ceil(ascent + descent) + padding * 2;
+
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext("2d");
+        ctx.font = `${style} ${fontSize}px ${font}`;
+        ctx.fillStyle = color;
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(text, padding, padding + ascent);
+        return c.toDataURL("image/png");
+      }
+
+      // --- Auto preview pipeline ---
+      let previewTimer = null;
+      function schedulePreview(delay = 250) {
+        if (!watermarkImg || !targetFile) return;
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(() => $("previewBtn").click(), delay);
+      }
+
+      async function applyTextWatermark() {
+        const url = generateTextWatermark();
+        watermarkImg = await loadImage(url);
+        $("wmPreview").innerHTML = `<img src="${url}" alt="watermark" />`;
+        schedulePreview();
+      }
+
+      $("wmGenBtn").addEventListener("click", applyTextWatermark);
+
+      // Auto-regenerate text watermark when any text setting changes.
+      ["wmText", "wmFont", "wmColor", "wmStyle"].forEach((id) => {
+        $(id).addEventListener("input", () => {
+          // Debounce typing.
+          clearTimeout($(id)._t);
+          $(id)._t = setTimeout(applyTextWatermark, 300);
+        });
+        $(id).addEventListener("change", applyTextWatermark);
+      });
+
+      $("wmFile").addEventListener("change", async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        const url = await readDataURL(f);
+        watermarkImg = await loadImage(url);
+        $("wmPreview").innerHTML = `<img src="${url}" alt="watermark" />`;
+        schedulePreview();
+      });
+
+      $("targetFile").addEventListener("change", (e) => {
+        targetFile = e.target.files[0] || null;
+        $("downloadBtn").disabled = true;
+        lastOutputBlob = null;
+        schedulePreview();
+      });
+
+      // Auto-regenerate preview when tiling/opacity/rotation sliders change.
+      ["scale", "spacing", "opacity", "rot"].forEach((id) => {
+        $(id).addEventListener("input", () => schedulePreview(350));
+      });
+
+      // --- Tile drawing onto a canvas context ---
+      function drawTiledWatermark(ctx, canvasW, canvasH, wm, opts) {
+        const { scalePct, spacingPct, opacity, rotationDeg } = opts;
+        const tileW = Math.max(8, canvasW * scalePct);
+        const ratio = tileW / wm.naturalWidth;
+        const tileH = wm.naturalHeight * ratio;
+
+        const gap = tileW * spacingPct;
+        const stepX = tileW + gap;
+        const stepY = tileH + gap;
+
+        const angle = (rotationDeg * Math.PI) / 180;
+
+        // Compute diagonal extent so rotated tiles fully cover the canvas.
+        const diag = Math.ceil(
+          Math.sqrt(canvasW * canvasW + canvasH * canvasH),
+        );
+        const cx = canvasW / 2,
+          cy = canvasH / 2;
+
+        ctx.save();
+        ctx.globalAlpha = opacity;
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+
+        // Draw a grid in rotated space spanning at least the diagonal in both directions.
+        const startX = -diag,
+          endX = diag;
+        const startY = -diag,
+          endY = diag;
+        // Align to step grid.
+        const fx = Math.floor(startX / stepX) * stepX;
+        const fy = Math.floor(startY / stepY) * stepY;
+        for (let y = fy; y < endY; y += stepY) {
+          for (let x = fx; x < endX; x += stepX) {
+            ctx.drawImage(wm, x, y, tileW, tileH);
+          }
+        }
+        ctx.restore();
+      }
+
+      function readSettings() {
+        return {
+          scalePct: parseFloat($("scale").value) / 100,
+          spacingPct: parseFloat($("spacing").value) / 100,
+          opacity: parseFloat($("opacity").value) / 100,
+          rotationDeg: parseFloat($("rot").value),
+        };
+      }
+
+      // --- Image flow ---
+      async function buildImageOutput(file, opts) {
+        const url = await readDataURL(file);
+        const base = await loadImage(url);
+        const canvas = document.createElement("canvas");
+        canvas.width = base.naturalWidth;
+        canvas.height = base.naturalHeight;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(base, 0, 0);
+        drawTiledWatermark(
+          ctx,
+          canvas.width,
+          canvas.height,
+          watermarkImg,
+          opts,
+        );
+        const blob = await new Promise((res) =>
+          canvas.toBlob(res, "image/png"),
+        );
+        return { blob, canvas };
+      }
+
+      // --- PDF flow: render each page to canvas, tile watermark on it, rebuild a new PDF ---
+      async function buildPdfOutput(file, opts) {
+        const buf = await readArrayBuffer(file);
+        const { PDFDocument } = PDFLib;
+        const srcPdf = await pdfjsLib.getDocument({ data: buf.slice(0) })
+          .promise;
+
+        const newDoc = await PDFDocument.create();
+        for (let p = 1; p <= srcPdf.numPages; p++) {
+          const page = await srcPdf.getPage(p);
+          // Render at 2x for sharpness.
+          const scale = 2;
+          const viewport = page.getViewport({ scale });
+          const c = document.createElement("canvas");
+          c.width = viewport.width;
+          c.height = viewport.height;
+          const cctx = c.getContext("2d");
+          await page.render({ canvasContext: cctx, viewport }).promise;
+          drawTiledWatermark(cctx, c.width, c.height, watermarkImg, opts);
+
+          const pngBlob = await new Promise((res) =>
+            c.toBlob(res, "image/png"),
+          );
+          const pngBytes = await pngBlob.arrayBuffer();
+          const embedded = await newDoc.embedPng(pngBytes);
+          // Use original page size (in points) to keep PDF dimensions sane.
+          const orig = page.getViewport({ scale: 1 });
+          const newPage = newDoc.addPage([orig.width, orig.height]);
+          newPage.drawImage(embedded, {
+            x: 0,
+            y: 0,
+            width: orig.width,
+            height: orig.height,
+          });
+        }
+        const bytes = await newDoc.save();
+        const blob = new Blob([bytes], { type: "application/pdf" });
+        return { blob };
+      }
+
+      // --- Preview rendering ---
+      function showImagePreview(canvas) {
+        const target = $("previewCanvas");
+        const tctx = target.getContext("2d");
+        // Fit canvas into preview area.
+        const maxW = $("previewCard").clientWidth - 36;
+        const maxH = Math.round(window.innerHeight * 0.7);
+        const ratio = Math.min(maxW / canvas.width, maxH / canvas.height, 1);
+        target.width = Math.max(1, Math.round(canvas.width * ratio));
+        target.height = Math.max(1, Math.round(canvas.height * ratio));
+        tctx.clearRect(0, 0, target.width, target.height);
+        tctx.drawImage(canvas, 0, 0, target.width, target.height);
+        $("pager").style.display = "none";
+        $("hint").style.display = "none";
+      }
+
+      async function showPdfPreview(blob) {
+        pdfPreviewDoc = await pdfjsLib.getDocument({
+          data: await blob.arrayBuffer(),
+        }).promise;
+        pdfPreviewPage = 1;
+        await renderPdfPreviewPage();
+        $("pager").style.display = pdfPreviewDoc.numPages > 1 ? "flex" : "none";
+        $("hint").style.display = "none";
+      }
+
+      async function renderPdfPreviewPage() {
+        const page = await pdfPreviewDoc.getPage(pdfPreviewPage);
+        const target = $("previewCanvas");
+        const maxW = $("previewCard").clientWidth - 36;
+        const maxH = Math.round(window.innerHeight * 0.7);
+        const v1 = page.getViewport({ scale: 1 });
+        const scale = Math.min(maxW / v1.width, maxH / v1.height);
+        const viewport = page.getViewport({ scale });
+        target.width = viewport.width;
+        target.height = viewport.height;
+        await page.render({ canvasContext: target.getContext("2d"), viewport })
+          .promise;
+        $("pageLabel").textContent =
+          `Page ${pdfPreviewPage} / ${pdfPreviewDoc.numPages}`;
+      }
+
+      $("prevPage").addEventListener("click", async () => {
+        if (!pdfPreviewDoc || pdfPreviewPage <= 1) return;
+        pdfPreviewPage--;
+        await renderPdfPreviewPage();
+      });
+      $("nextPage").addEventListener("click", async () => {
+        if (!pdfPreviewDoc || pdfPreviewPage >= pdfPreviewDoc.numPages) return;
+        pdfPreviewPage++;
+        await renderPdfPreviewPage();
+      });
+
+      // --- Buttons ---
+      $("previewBtn").addEventListener("click", async () => {
+        const status = $("status");
+        if (!watermarkImg) {
+          status.textContent = "Load a watermark first.";
+          status.className = "status err";
+          return;
+        }
+        if (!targetFile) {
+          status.textContent = "Choose a target file.";
+          status.className = "status err";
+          return;
+        }
+        status.textContent = "Generating preview…";
+        status.className = "status muted";
+        $("previewBtn").disabled = true;
+        $("downloadBtn").disabled = true;
+
+        try {
+          const opts = readSettings();
+          const baseName = targetFile.name.replace(/\.[^.]+$/, "");
+          const isPdf =
+            targetFile.type === "application/pdf" ||
+            targetFile.name.toLowerCase().endsWith(".pdf");
+          if (isPdf) {
+            const { blob } = await buildPdfOutput(targetFile, opts);
+            lastOutputBlob = blob;
+            lastOutputName = baseName + "_watermarked.pdf";
+            await showPdfPreview(blob);
+          } else {
+            const { blob, canvas } = await buildImageOutput(targetFile, opts);
+            lastOutputBlob = blob;
+            lastOutputName = baseName + "_watermarked.png";
+            lastImageCanvas = canvas;
+            showImagePreview(canvas);
+            pdfPreviewDoc = null;
+          }
+          $("downloadBtn").disabled = false;
+          status.textContent =
+            "Preview ready. Adjust settings & regenerate, or download.";
+          status.className = "status ok";
+        } catch (e) {
+          console.error(e);
+          status.textContent = "Error: " + (e.message || e);
+          status.className = "status err";
+        } finally {
+          $("previewBtn").disabled = false;
+        }
+      });
+
+      $("downloadBtn").addEventListener("click", () => {
+        if (!lastOutputBlob) return;
+        const url = URL.createObjectURL(lastOutputBlob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = lastOutputName;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+    </script>
+  </body>
+</html>
